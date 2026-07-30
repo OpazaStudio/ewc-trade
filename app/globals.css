@@ -1,0 +1,170 @@
+@import "tailwindcss";
+
+/* ===========================================================================
+   LE BENCH — système visuel
+   ---------------------------------------------------------------------------
+   Monde retenu : instrument matériel de créateur. Châssis gunmetal, touches
+   en PBT os et mastic, légendes sublimées, un écran ambre qui n'affiche
+   qu'une valeur à la fois, et une seule touche orange qui engage.
+
+   Trois règles portent tout le reste :
+   1. L'ORANGE EST RARE. Une seule action par écran l'obtient — celle qui
+      engage. Deux oranges sur un écran, c'est zéro hiérarchie.
+   2. L'AMBRE EST VIVANT. Réservé à l'écran d'état : la prochaine échéance,
+      le temps restant. Jamais décoratif.
+   3. RIEN N'EST DÉCORATIF. Un biseau signale qu'une touche s'enfonce ; un
+      creux signale un afficheur. Une profondeur qui ne veut rien dire ment.
+
+   Les anciennes variables `--font-geist-sans` / `--font-geist-mono` ont été
+   retirées : elles n'étaient définies nulle part, aucun `next/font` n'était
+   chargé, et le site rendait donc en Arial. La règle `body { … }` brute a
+   disparu elle aussi — elle battait les classes utilitaires posées sur
+   `<body>` dans `layout.tsx`, qui étaient du code mort sans le savoir.
+   =========================================================================== */
+
+@theme {
+  /* --- Matière ---------------------------------------------------------- */
+  /* Le châssis, du plus profond au plus proche de la main. */
+  --color-chassis: #16181a;
+  --color-charbon: #1b1d20;
+  --color-gunmetal: #3e4146;
+  --color-arete: #4d5157;
+
+  /* Les touches. `os` porte le texte principal, `mastic` le secondaire. */
+  --color-os: #e6e2da;
+  --color-mastic: #b9b4a6;
+  /* Éclairci de #8b8779 à #979284 : l'ancienne valeur tombait à 4.02:1 sur le
+     fond d'un `Panneau` (gunmetal/35), sous le seuil AA de 4.5. Le défaut
+     touchait chaque `<Panneau etiquette>`, donc trois des quatre écrans que
+     PRODUCT.md désigne comme cible AA. Il était invisible sur `/declarer`, où
+     les légendes reposent sur le fond de page (4.70:1) — c'est le fond le plus
+     CLAIR des trois qui décide, pas le plus sombre. */
+  --color-legende: #979284;
+
+  /* Les deux seules couleurs vives de tout le système. */
+  --color-orange: #ff6a1a;
+  --color-orange-enfonce: #d8530c;
+  --color-ambre: #ffb000;
+
+  /* Alerte : distincte de l'orange d'action, sinon « engager » et « erreur »
+     se confondraient — le pire malentendu possible sur cette interface. */
+  --color-alerte: #ff8a8a;
+
+  /* --- Polices ---------------------------------------------------------- */
+  /* Azeret Mono : légendes, chiffres, touches, afficheur. La voix de
+     l'instrument. Archivo : uniquement les paragraphes longs des pages
+     d'explication — du mono sur plusieurs écrans de prose fatigue, et la
+     compréhension est justement ce que ce chantier doit améliorer. */
+  --font-mono: var(--police-mono), ui-monospace, "SF Mono", monospace;
+  --font-sans: var(--police-sans), system-ui, sans-serif;
+
+  /* --- Rayons ----------------------------------------------------------- */
+  /* Un keycap PBT n'est pas arrondi comme une carte web : l'angle est court
+     et net. 5 px pour les touches, 2 px pour les afficheurs encastrés. */
+  --radius-touche: 5px;
+  --radius-ecran: 2px;
+}
+
+/* ---------------------------------------------------------------------------
+   Focus : défini par le site, jamais hérité du navigateur.
+   L'audit a mesuré que l'anneau de Chromium s'affichait bien partout — mais
+   rien dans le code ne le garantissait, et sa couleur comme son épaisseur
+   dépendaient entièrement du moteur de rendu. Sur un châssis charbon,
+   l'ambre est la seule teinte qui reste lisible sur toutes les surfaces du
+   système, touches claires comprises.
+   --------------------------------------------------------------------------- */
+:focus-visible {
+  outline: 2px solid var(--color-ambre);
+  outline-offset: 2px;
+  border-radius: 1px;
+}
+
+/* ---------------------------------------------------------------------------
+   Grain du châssis. Une poudre époxy n'est pas un aplat : sans ce bruit très
+   faible, les grandes surfaces charbon se lisent comme du vide plutôt que
+   comme de la matière. Assez discret pour ne jamais gêner la lecture.
+   --------------------------------------------------------------------------- */
+@utility grain-chassis {
+  background-image:
+    radial-gradient(circle at 25% 15%, rgba(255, 255, 255, 0.02) 0%, transparent 45%),
+    radial-gradient(circle at 78% 82%, rgba(255, 255, 255, 0.015) 0%, transparent 50%);
+}
+
+/* ---------------------------------------------------------------------------
+   Une touche. Le relief vient de deux ombres : une arête claire en haut qui
+   attrape la lumière, une ombre portée en bas qui décolle la touche du
+   châssis. `:active` réduit les deux et décale d'un pixel — c'est la course
+   de la touche, le seul mouvement du système.
+   --------------------------------------------------------------------------- */
+@utility touche {
+  position: relative;
+  border-radius: var(--radius-touche);
+  /* Grain de la matière : un keycap PBT et une poudre époxy ne sont pas des
+     aplats. Sans ce bruit très faible, le relief est là mais la surface reste
+     plastique — c'est ce que la barre de qualité montre et que des ombres
+     seules ne donnent pas. */
+  background-image: repeating-conic-gradient(
+    rgba(0, 0, 0, 0.022) 0% 25%,
+    rgba(255, 255, 255, 0.022) 0% 50%
+  );
+  background-size: 3px 3px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.28),
+    0 2px 0 rgba(0, 0, 0, 0.45),
+    0 3px 6px rgba(0, 0, 0, 0.4);
+  transition:
+    box-shadow 90ms ease-out,
+    transform 90ms ease-out;
+}
+
+@utility touche-enfoncee {
+  transform: translateY(2px);
+  box-shadow:
+    inset 0 1px 2px rgba(0, 0, 0, 0.4),
+    0 0 0 rgba(0, 0, 0, 0);
+}
+
+/* ---------------------------------------------------------------------------
+   Un afficheur encastré : creusé dans le châssis, pas posé dessus. L'ombre
+   interne va donc du haut vers le bas, exactement l'inverse d'une touche.
+   --------------------------------------------------------------------------- */
+@utility encastre {
+  border-radius: var(--radius-ecran);
+  box-shadow:
+    inset 0 2px 5px rgba(0, 0, 0, 0.65),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.06);
+}
+
+/* Les légendes d'un panneau sont sérigraphiées : petites, très espacées,
+   toujours en capitales. Jamais utilisées pour du texte courant. */
+@utility legende {
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  line-height: 1.2;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+/* Les chiffres de l'afficheur ne doivent jamais changer de largeur quand ils
+   changent de valeur, sinon le compte à rebours tremble à chaque seconde. */
+@utility chiffres {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+}
+
+/* ---------------------------------------------------------------------------
+   La course de touche est le seul mouvement du système, et elle reste sous
+   les 100 ms. Rien n'anime au repos — un instrument posé sur un bureau ne
+   bouge pas tout seul. On respecte tout de même la préférence système.
+   --------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
