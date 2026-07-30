@@ -36,6 +36,10 @@ import { db, participants, groups, rounds, cycles, proposals } from '@/lib/db'
 import { computeMatching } from '@/lib/matching/engine'
 import type { MatchGroup, MatchParticipant } from '@/lib/matching/types'
 import { positionsEffectives } from './effective-position'
+// Pas de cycle d'import : `respond.ts` ne cite `run.ts` que dans ses
+// commentaires, jamais dans un `import`.
+import { expirerPropositions } from './respond'
+import { baseUrl } from '@/lib/config/base-url'
 import { ROUNDS, type RoundLabel, type Categorie } from '@/lib/arena'
 import { emailProposition } from '@/lib/email/templates/proposition'
 import { envoyer } from '@/lib/email/client'
@@ -67,8 +71,38 @@ export async function lancerTour(
   const config = ROUNDS.find((r) => r.label === label)
   if (!config) throw new Error(`Tour inconnu : ${label}.`)
 
+  // 0. `BASE_URL` vérifiée AVANT de réserver le tour, pas au moment d'écrire
+  // les emails : `notifierParticipants` s'exécute après que le tour est passé
+  // à `done`. Y découvrir la variable manquante donnerait un tour terminé,
+  // impossible à relancer, dont personne n'a reçu la proposition. Le pire des
+  // deux mondes, pour une variable d'environnement.
+  baseUrl()
+
   // 1. Ligne `rounds` : reprise si `pending`, refus si déjà `done` ou `running`.
   const round = await demarrerTour(label, config.date)
+
+  /**
+   * 1 bis. Solder les propositions échues du tour précédent AVANT de calculer
+   * quoi que ce soit.
+   *
+   * Sans cette ligne, un seul participant n'ayant pas répondu au tour
+   * précédent fait échouer le tour suivant **en entier** : sa proposition
+   * reste `pending`, l'insertion de l'étape 5 viole
+   * `proposals_une_seule_en_attente`, et toute la transaction s'annule.
+   * Reproduit et mesuré (`tests/rounds/enchainement.test.ts`) : avec
+   * 100 à 500 personnes, une réponse manquante n'est pas probable, elle est
+   * certaine — le J-7 et le J-3 ne partaient jamais.
+   *
+   * Même geste et même raison que `envoyerRecaps`, qui appelle déjà
+   * `expirerPropositions` en premier (`lib/rounds/recap.ts`).
+   *
+   * Ne résout que les propositions réellement **échues** : un tour relancé
+   * avant l'expiration du précédent échouera encore, et c'est voulu — deux
+   * jeux de propositions vivants pour la même personne n'ont pas de sens.
+   * L'espacement du calendrier (J-14 échu le 11, J-7 lancé le 16) le
+   * garantit.
+   */
+  await expirerPropositions(horloge)
 
   // 2 + 3. Participants éligibles, position effective substituée à la porte déclarée.
   const lignes = await chargerParticipantsEligibles()
@@ -111,7 +145,7 @@ export async function lancerTour(
 
   // 5 + 6. Écriture en une seule transaction ; le tour passe à `done` dans
   // cette même transaction, jamais après.
-  const propositionsEcrites = await db.transaction(async (tx) => {
+  const propositionsEcrites = await ecrireOuLibererLeTour(round.id, async (tx) => {
     const aInserer: NouvelleProposition[] = []
     const cycleParId = new Map<string, { length: 2 | 3; categorie: Categorie }>()
 
@@ -158,6 +192,63 @@ export async function lancerTour(
     roundId: round.id,
     cycles: cyclesProposes.length,
     propositions: propositionsEcrites.length,
+  }
+}
+
+/** Une transaction Drizzle, telle que `db.transaction` la fournit. */
+type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0]
+
+/**
+ * Exécute la transaction d'écriture du tour et, si elle échoue, **rend le
+ * tour relançable** au lieu de le laisser bloqué à `running`.
+ *
+ * Sans ça, la moindre erreur d'écriture condamnait le tour : `demarrerTour`
+ * refuse un tour `running`, et son propre docblock renvoyait l'opérateur à
+ * « une intervention manuelle (mise à jour directe de la ligne) ». Mesuré :
+ * après un échec, même en expirant les propositions, la relance depuis
+ * `/admin` répondait « Le tour J-7 est déjà en cours d'exécution ». Un
+ * dimanche soir à trois jours de l'événement, ce n'est pas une option.
+ *
+ * L'erreur n'est **jamais avalée** : elle repart telle quelle, et
+ * `/admin` continue d'afficher son échec. Cette fonction ne fait
+ * qu'annuler la réservation du tour.
+ *
+ * Transaction dédiée pour la remise à zéro : celle qui a échoué est déjà
+ * annulée, écrire dedans ne ferait rien. Et si la remise à zéro échoue à
+ * son tour (base injoignable), c'est l'erreur d'origine qui remonte —
+ * jamais celle du nettoyage, qui masquerait la cause.
+ *
+ * **Cas non couvert, et c'est pour lui qu'existe la reprise d'un `running`
+ * périmé dans `demarrerTour` :** si le processus meurt (délai maximal d'une
+ * fonction serverless, redémarrage), ce `catch` ne s'exécute jamais.
+ */
+async function ecrireOuLibererLeTour<T>(
+  roundId: string,
+  travail: (tx: Transaction) => Promise<T>,
+): Promise<T> {
+  try {
+    return await db.transaction(travail)
+  } catch (erreur) {
+    try {
+      // `status = 'running'` dans le `where`, et pas seulement l'identifiant :
+      // si la transaction a committé et que l'échec est survenu APRÈS
+      // (perte de connexion pendant l'accusé de COMMIT, par exemple), le tour
+      // est déjà `done` et ses propositions sont en base. Le repasser à
+      // `pending` inviterait à le relancer, et cette relance percuterait
+      // l'index partiel indéfiniment. Ainsi, la libération n'est un effet que
+      // pour un tour qui n'a réellement rien écrit.
+      await db
+        .update(rounds)
+        .set({ status: 'pending' })
+        .where(and(eq(rounds.id, roundId), eq(rounds.status, 'running')))
+    } catch (echecLiberation) {
+      console.error(
+        `[run] tour ${roundId} : échec de l'écriture PUIS de la remise à « pending ». ` +
+        `Le tour reste bloqué et demande une reprise manuelle.`,
+        echecLiberation,
+      )
+    }
+    throw erreur
   }
 }
 
@@ -315,7 +406,7 @@ async function notifierParticipants(
   propositionsEcrites: Array<PropositionEcrite & { length: 2 | 3; categorie: Categorie }>,
   infoParId: Map<string, { email: string; categorie: Categorie }>,
 ): Promise<void> {
-  const base = process.env.NEXT_PUBLIC_BASE_URL ?? ''
+  const base = baseUrl()
   const formateurDate = new Intl.DateTimeFormat('fr-FR', {
     dateStyle: 'full',
     timeStyle: 'short',

@@ -386,11 +386,19 @@ describe('lancerTour', () => {
 
     await expect(lancerTour('J-14', new Date('2026-08-09T10:00:00Z'))).rejects.toThrow()
 
-    // La transaction entière a été annulée : le tour J-14 reste `running`
-    // (jamais `done`), preuve que le passage à `done` est bien DANS la
-    // même transaction que l'écriture des cycles/propositions.
+    // La transaction entière a été annulée : le tour J-14 n'est JAMAIS
+    // passé à `done`, preuve que ce passage est bien DANS la même
+    // transaction que l'écriture des cycles/propositions. C'est la
+    // propriété que ce test protège, et elle est intacte.
+    //
+    // Le statut observé est désormais `pending` et non plus `running` :
+    // depuis `ecrireOuLibererLeTour`, un tour dont l'écriture échoue est
+    // remis à `pending` pour rester relançable depuis `/admin`. L'ancienne
+    // valeur laissait le tour définitivement bloqué — voir
+    // `tests/rounds/enchainement.test.ts`, qui couvre la reprise.
     const tourJ14 = await db.query.rounds.findFirst({ where: eq(schema.rounds.label, 'J-14') })
-    expect(tourJ14?.status).toBe('running')
+    expect(tourJ14?.status).not.toBe('done')
+    expect(tourJ14?.status).toBe('pending')
 
     // Aucun cycle n'a survécu pour ce tour.
     const cyclesDuTour = await db.select().from(schema.cycles)
