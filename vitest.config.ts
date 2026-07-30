@@ -33,6 +33,10 @@ export default defineConfig({
       EMAIL_DISABLED: '1',
       DATABASE_URL:
         process.env.TEST_DATABASE_URL ?? 'postgres://localhost:5432/ewc_trade_test',
+      // Fixée explicitement plutôt que héritée du `.env` : `baseUrl()` lève
+      // quand elle manque, et une suite qui ne passe que sur une machine
+      // possédant un `.env` local n'est pas une suite.
+      BASE_URL: 'http://localhost:3000',
     },
     // Troisième garde : ces deux fichiers font échouer bruyamment tout test
     // qui parviendrait malgré tout à joindre l'extérieur, ou à pointer sur une

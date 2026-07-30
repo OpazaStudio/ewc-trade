@@ -1,11 +1,20 @@
 'use server'
 
+/**
+ * L'entrée du produit : valider le formulaire, enregistrer la déclaration,
+ * expédier le lien de connexion.
+ *
+ * Toute la logique de base vit dans `lib/declaration/enregistrer.ts`, sans
+ * dépendance à Next — ce fichier ne fait que traduire son résultat en état
+ * de formulaire ou en redirection. C'est ce qui a permis de tester ce
+ * chemin, qui n'avait aucune couverture alors que tout le monde y passe.
+ */
 import { redirect } from 'next/navigation'
-import { eq, sql } from 'drizzle-orm'
-import { db, participants, magicTokens } from '@/lib/db'
-import { genererToken, DUREE_TOKEN_MINUTES } from '@/lib/auth/tokens'
+import { DUREE_TOKEN_MINUTES } from '@/lib/auth/tokens'
 import { emailMagicLien } from '@/lib/email/templates/magic-link'
 import { envoyer } from '@/lib/email/client'
+import { baseUrl } from '@/lib/config/base-url'
+import { enregistrerDeclaration } from '@/lib/declaration/enregistrer'
 import { validerDeclaration } from './valider'
 
 export async function declarerPlace(_prev: unknown, formData: FormData) {
@@ -20,39 +29,22 @@ export async function declarerPlace(_prev: unknown, formData: FormData) {
   })
   if (!resultat.ok) return { erreur: resultat.erreur }
 
-  const v = resultat.valeurs
+  const enregistrement = await enregistrerDeclaration(resultat.valeurs)
+  if (!enregistrement.ok) return { erreur: enregistrement.erreur }
 
-  const existant = await db.query.participants.findFirst({
-    where: eq(sql`lower(${participants.email})`, v.email),
-  })
-
-  if (!existant) {
-    try {
-      await db.insert(participants).values({
-        email: v.email, pseudo: v.pseudo, categorie: v.categorie,
-        porte: v.porte, rang: v.rang, place: v.place, isFlexible: v.isFlexible,
-      })
-    } catch {
-      // Violation de l'unicité du siège : quelqu'un l'a déjà déclaré.
-      return {
-        erreur:
-          'Ce siège est déjà déclaré par quelqu’un d’autre. Vérifie ta porte, ton rang et ta place.',
-      }
-    }
-  }
-
-  const { token, hash } = genererToken()
-  const expiresAt = new Date(Date.now() + DUREE_TOKEN_MINUTES * 60_000)
-  await db.insert(magicTokens).values({ tokenHash: hash, email: v.email, expiresAt })
-
-  const lien = `${process.env.NEXT_PUBLIC_BASE_URL}/auth/verifier?token=${token}`
+  const lien = `${baseUrl()}/auth/verifier?token=${enregistrement.token}`
   const { sujet, html } = emailMagicLien({ lien, dureeMinutes: DUREE_TOKEN_MINUTES })
 
   try {
-    await envoyer(v.email, sujet, html)
+    await envoyer(resultat.valeurs.email, sujet, html)
   } catch (erreur) {
-    console.error(`[declarerPlace] échec d’envoi du lien magique à ${v.email} :`, erreur)
+    console.error(
+      `[declarerPlace] échec d’envoi du lien magique à ${resultat.valeurs.email} :`,
+      erreur,
+    )
   }
 
+  // `redirect()` en dernier et HORS de tout `try` : Next l'implémente en
+  // levant une exception interne, qu'un `catch` englobant intercepterait.
   redirect('/declarer/envoye')
 }

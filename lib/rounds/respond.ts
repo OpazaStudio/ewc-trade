@@ -64,6 +64,7 @@ import { db, participants, cycles, proposals, accords } from '@/lib/db'
 import { emailAccord } from '@/lib/email/templates/accord'
 import { envoyer } from '@/lib/email/client'
 import type { Categorie } from '@/lib/arena'
+import { baseUrl } from '@/lib/config/base-url'
 
 export type Resultat =
   | { ok: true; cycleExecute: boolean }
@@ -436,7 +437,7 @@ export async function expirerPropositions(maintenant: Date = new Date()): Promis
  * `notifierParticipants` dans `lib/rounds/run.ts`.
  */
 async function envoyerEmailsAccord(accordsPourEmail: AccordPourEmail[]): Promise<void> {
-  const base = process.env.NEXT_PUBLIC_BASE_URL ?? ''
+  const base = baseUrl()
 
   await Promise.all(accordsPourEmail.map(async (a) => {
     const { sujet, html } = emailAccord({

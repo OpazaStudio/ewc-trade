@@ -32,6 +32,10 @@ yarn-error.log*
 
 # env files (can opt-in for committing if needed)
 .env*
+# Sauf le modèle : il ne contient que des valeurs de remplacement, et le README
+# comme docs/DEPLOIEMENT.md demandent de le copier. Ignoré, il manquait à
+# quiconque clone le dépôt.
+!.env.example
 
 # vercel
 .vercel
