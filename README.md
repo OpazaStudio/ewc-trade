@@ -73,6 +73,10 @@ npx tsc --noEmit   # types
 Voir [docs/DEPLOIEMENT.md](docs/DEPLOIEMENT.md) — base Postgres managée, migrations,
 variables, tâches planifiées et calendrier des tours.
 
+Pour installer le schéma d'un seul coup sur une base neuve :
+[docs/schema-production.sql](docs/schema-production.sql), équivalent exact de
+`drizzle-kit migrate` et comptabilité de migration comprise.
+
 ## Comment ça fonctionne
 
 Le rapprochement se fait par **tours**, jamais en continu : J-14 (9 août),

@@ -45,12 +45,37 @@ C'est la valeur de `DATABASE_URL`. **Elle ne va jamais dans le dépôt** — ni 
 
 ### Passer les migrations
 
-Deux fichiers dans `drizzle/`, à appliquer une fois sur la base de production, depuis
-ta machine :
+Deux façons de faire, au choix. Les deux donnent **exactement le même schéma** —
+vérifié en construisant une base par chacune et en comparant les `pg_dump`.
+
+**Un seul fichier SQL**, si tu préfères le passer à la main ou depuis la console
+web de l'hébergeur :
+
+```bash
+psql "postgres://…?sslmode=require" -v ON_ERROR_STOP=1 -f docs/schema-production.sql
+```
+
+`-v ON_ERROR_STOP=1` n'est pas facultatif : sans lui, psql continue après une
+erreur et laisse une base à moitié créée, bien pire qu'une base vide. Tout le
+fichier tient dans une transaction — à la moindre erreur, rien n'est créé.
+
+Il enregistre aussi les deux migrations dans `drizzle.__drizzle_migrations`, sans
+quoi un futur `drizzle-kit migrate` croirait la base vierge et retenterait de tout
+créer. C'est le piège de l'installation par SQL brut, et la raison pour laquelle ce
+fichier n'est pas la simple concaténation des deux migrations.
+
+**Ou l'outil**, depuis ta machine :
 
 ```bash
 DATABASE_URL="postgres://…?sslmode=require" npx drizzle-kit migrate
 ```
+
+Dans les deux cas, `drizzle-kit migrate` relancé ensuite doit répondre qu'il n'y a
+rien à appliquer. (Il affiche deux `NOTICE` « already exists, skipping » : ce sont
+ses propres `CREATE … IF NOT EXISTS` de comptabilité, pas des erreurs.)
+
+> **Ne jamais régénérer `docs/schema-production.sql` à la main.** Il dérive de
+> `drizzle/` ; à la prochaine migration, le régénérer plutôt que l'éditer.
 
 Vérifier que les huit tables sont là :
 
