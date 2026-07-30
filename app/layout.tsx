@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import { Azeret_Mono, Archivo } from 'next/font/google'
 import { BandeauNonOfficiel } from '@/components/BandeauNonOfficiel'
 import { Navigation } from '@/components/Navigation'
+import { baseUrlOptionnel } from '@/lib/config/base-url'
 import './globals.css'
 
 /**
@@ -22,10 +23,39 @@ const sans = Archivo({
   display: 'swap',
 })
 
+const TITRE = 'Se regrouper — finale CS2, 23 août 2026'
+const DESCRIPTION =
+  'Coordination d’échanges de places entre spectateurs, pour finir dans la même porte. Aucun billet ne transite.'
+
+/**
+ * `metadataBase` est ce qui transforme l'URL relative de `opengraph-image`
+ * en URL absolue. Sans elle, plusieurs robots d'aperçu ne résolvent pas
+ * l'image : on livrerait la carte de partage et Discord afficherait quand
+ * même un lien nu — l'exact problème qu'on cherche à corriger.
+ *
+ * Tirée de `BASE_URL`, comme tous les liens du produit, mais par la variante
+ * qui ne lève pas : un aperçu dégradé n'empêche personne d'entrer, alors
+ * qu'une exception ici ferait échouer le build — celui-là même où l'on
+ * découvre qu'on a oublié la variable.
+ *
+ * `robots` : le site est explicitement non officiel et n'a aucune raison
+ * d'apparaître dans un moteur de recherche sur le nom de l'événement, où il
+ * ne pourrait qu'être pris pour ce qu'il n'est pas. Sa distribution est un
+ * lien partagé, pas une requête.
+ */
 export const metadata: Metadata = {
-  title: 'Se regrouper — finale CS2, 23 août 2026',
-  description:
-    'Coordination d’échanges de places entre spectateurs, pour finir dans la même porte. Aucun billet ne transite.',
+  metadataBase: baseUrlOptionnel() ? new URL(baseUrlOptionnel()!) : undefined,
+  title: TITRE,
+  description: DESCRIPTION,
+  robots: { index: false, follow: false },
+  openGraph: {
+    title: TITRE,
+    description: DESCRIPTION,
+    type: 'website',
+    locale: 'fr_FR',
+    siteName: 'Se regrouper',
+  },
+  twitter: { card: 'summary_large_image', title: TITRE, description: DESCRIPTION },
 }
 
 /**

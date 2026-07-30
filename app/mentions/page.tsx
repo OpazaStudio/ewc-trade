@@ -1,4 +1,5 @@
 import { DATE_PURGE } from '@/lib/arena'
+import { lienPanneau } from '@/components/bench'
 
 /**
  * Mentions RGPD — page statique, volontairement courte. Aucun accès base :
@@ -62,9 +63,12 @@ export default function MentionsPage() {
 
       <section className="space-y-2">
         <h2 className="legende font-mono text-legende">Responsable du traitement</h2>
-        <p className="encastre bg-chassis px-4 py-3 text-sm text-alerte">
-          À COMPLÉTER PAR LE PROPRIÉTAIRE DU SITE — nom (ou raison sociale) et adresse email de
-          contact du responsable du traitement au sens du RGPD.
+        <p className="text-mastic">
+          Ethan Huot, éditeur et responsable du traitement au sens du RGPD. Pour toute question
+          ou demande de suppression :{' '}
+          <a href="mailto:contact@opaza.fr" className={lienPanneau}>
+            contact@opaza.fr
+          </a>
         </p>
       </section>
 

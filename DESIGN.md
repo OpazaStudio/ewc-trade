@@ -280,7 +280,7 @@ console qui ne montrait jusque-là que sept compteurs sans rapport entre eux.
 | **`whitespace-nowrap` plutôt qu'une largeur minimale** | Une coordonnée (« K · M · O ») cassée en deux lignes fait mentir l'alignement des colonnes. Les cellules restent entières, l'enveloppe défile si besoin — jamais le corps du document |
 | **Colonne « État » avant « Tour »** | Sur une table qui peut défiler, la colonne qui répond à la question ne se met pas derrière celle qui donne le contexte |
 | **« Dispersé », pas « Dispersé sur 3 »** | La colonne précédente montre déjà les trois portes. Le compte répété volait la largeur qui manquait à la colonne de réponse |
-| **Aucun orange sur la page** | Les trois actions gardent leurs touches d'origine ; les statistiques ne s'engagent en rien. Un écran de lecture n'a pas d'action qui engage |
+| **Un seul orange, et seulement certains jours** | Les statistiques ne s'engagent en rien et les trois actions gardent leurs touches d'origine : la page est orange-libre la plupart du temps. Le panneau « Calendrier » fait exception — un tour dont la date est arrivée porte `Voyant etat="action"`, le registre documenté du « à toi de jouer ». Ces trois lancements sont manuels, aucune tâche planifiée ne les déclenche, et ce voyant est le seul rappel qui existe : les jours où la console a une action qui engage, elle le dit |
 
 ### Ce que le contenu a dû trancher
 

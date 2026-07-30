@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32">
+  <!--
+    L'icône d'onglet. À 16 px, tout ce qui ressemble à un dessin devient une
+    tache : il ne reste que le châssis du Bench et une porte en ambre — la
+    seule chose que ce produit promet, finir derrière la même.
+    Aucun logo tiers, aucune imagerie d'arène.
+  -->
+  <rect width="32" height="32" rx="6" fill="#1b1d20" />
+  <!-- L'arête claire du haut : la lumière vient d'en haut sur tout le système. -->
+  <path d="M6 1.2h20a5 5 0 0 1 4.6 3H1.4A5 5 0 0 1 6 1.2z" fill="#4d5157" opacity="0.55" />
+  <!-- Le creux encastré, puis la porte. -->
+  <rect x="7" y="8" width="18" height="17" rx="1.5" fill="#101113" />
+  <path d="M12 24v-8a4 4 0 0 1 8 0v8z" fill="#ffb000" />
+</svg>
