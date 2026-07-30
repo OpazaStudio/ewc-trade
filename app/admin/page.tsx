@@ -2,8 +2,10 @@ import { connection } from 'next/server'
 import { cookies } from 'next/headers'
 import { timingSafeEqual } from 'node:crypto'
 import { count } from 'drizzle-orm'
-import { db, participants, groups, cycles, proposals } from '@/lib/db'
+import { db, participants, groups, cycles, proposals, rounds } from '@/lib/db'
 import { CATEGORIES, ROUNDS, libelleCategorie } from '@/lib/arena'
+import { formaterJour } from '@/lib/rounds/calendrier'
+import { calendrierOperateur } from '@/lib/admin/calendrier-operateur'
 import { positionsEffectives } from '@/lib/rounds/effective-position'
 import {
   resumerEtat,
@@ -122,6 +124,7 @@ export default async function AdminPage({
 
   const groupesTotal = lignesGroupes.length
   const groupesVerrouilles = lignesGroupes.filter((g) => g.lockedAt !== null).length
+  const etapes = calendrierOperateur(await db.select().from(rounds), new Date())
 
   return (
     <div className="space-y-8">
@@ -139,6 +142,31 @@ export default async function AdminPage({
           {message}
         </p>
       ) : null}
+
+      {/* Placé avant les afficheurs : à 20 h le 16 août, « qu'est-ce que je
+          dois faire maintenant » passe avant « comment ça se passe ». Les
+          trois tours se lancent à la main et aucune tâche planifiée ne le
+          rappelle — ce panneau est le seul rappel qui existe. */}
+      <Panneau etiquette="Calendrier">
+        <ul>
+          {etapes.map((etape) => (
+            <li
+              key={etape.cle}
+              className="flex items-baseline justify-between gap-4 border-t border-arete/40 py-2.5 first:border-t-0 first:pt-0"
+            >
+              <span className="min-w-0">
+                <span className="block text-os">{etape.titre}</span>
+                <span className="chiffres mt-0.5 block text-sm text-legende">
+                  {formaterJour(etape.date)}
+                </span>
+              </span>
+              <span className="shrink-0">
+                <Voyant etat={etape.voyant} libelle={etape.libelle} />
+              </span>
+            </li>
+          ))}
+        </ul>
+      </Panneau>
 
       {/* La réponse à « est-ce que ça marche », en trois nombres. Le reste de
           la page explique ces trois-là ; il ne les concurrence pas. */}
